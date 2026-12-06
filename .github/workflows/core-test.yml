@@ -1,0 +1,29 @@
+
+name: KBM2DS4 Build Test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download source
+        uses: actions/checkout@v4
+
+      - name: Install compiler
+        run: sudo apt-get update && sudo apt-get install -y cmake g++
+
+      - name: Extract ZIP
+        run: unzip KBM2DS4_v0.1_source.zip -d extracted
+
+      - name: Compile
+        run: |
+          cmake -S extracted/KBM2DS4_v0.1_source -B build
+          cmake --build build
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
