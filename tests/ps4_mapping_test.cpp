@@ -1,11 +1,14 @@
 #include "../src/mapping.hpp"
+
 #include <cassert>
+#include <climits>
 
 using namespace kbm2ds4;
 
 int main() {
-    // Movimiento hacia delante
     KeyboardInput input{};
+
+    // Movimiento hacia delante
     input.w = true;
     assert(mapKeyboard(input).left.y == 100);
 
@@ -13,29 +16,35 @@ int main() {
     input = {};
     input.w = true;
     input.d = true;
+
     ControllerState diagonal = mapKeyboard(input);
     assert(diagonal.left.x == 70);
     assert(diagonal.left.y == 70);
 
-    // Teclas opuestas se cancelan
+    // Teclas opuestas
     input = {};
     input.w = true;
     input.s = true;
     assert(mapKeyboard(input).left.y == 0);
 
-    // Ratón: movimiento horizontal
+    // Movimiento horizontal del ratón
     ControllerState mouse = mapMouseDelta(10, 0, 2);
     assert(mouse.right.x == 20);
     assert(mouse.right.y == 0);
 
-    // Ratón: movimiento vertical invertido
+    // Movimiento vertical invertido
     mouse = mapMouseDelta(0, 10, 2);
     assert(mouse.right.y == -20);
 
-    // Límite del movimiento
+    // Límites del movimiento
     mouse = mapMouseDelta(1000, 1000, 10);
     assert(mouse.right.x == 100);
     assert(mouse.right.y == -100);
+
+    // Valores extremos
+    mouse = mapMouseDelta(INT_MIN, INT_MIN, 10);
+    assert(mouse.right.x == -100);
+    assert(mouse.right.y == 100);
 
     return 0;
 }
