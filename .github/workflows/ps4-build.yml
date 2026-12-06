@@ -21,31 +21,41 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y clang lld llvm curl
 
-      - name: Download OpenOrbis toolchain
+      - name: Download and locate OpenOrbis toolchain
+        shell: bash
         run: |
           mkdir -p "$HOME/OpenOrbis"
           curl -fL --retry 3 \
             https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz \
             -o "$RUNNER_TEMP/openorbis.tar.gz"
           tar -xzf "$RUNNER_TEMP/openorbis.tar.gz" -C "$HOME/OpenOrbis"
-          test -f "$HOME/OpenOrbis/link.x"
-          test -d "$HOME/OpenOrbis/include"
 
-      - name: Configure OpenOrbis
+          echo "Contenido extraído:"
+          find "$HOME/OpenOrbis" -maxdepth 5 \( -name link.x -o -name clang++ -o -name orbis-clang \) -print
+
+          LINKER_SCRIPT="$(find "$HOME/OpenOrbis" -type f -name link.x -print -quit)"
+          if [ -z "$LINKER_SCRIPT" ]; then
+            echo "::error::No se encontró link.x dentro del archivo OpenOrbis"
+            exit 1
+          fi
+
+          SDK_ROOT="$(dirname "$LINKER_SCRIPT")"
+          echo "OpenOrbis SDK detectado en: $SDK_ROOT"
+          echo "OO_PS4_TOOLCHAIN=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "OO_SYSROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+
+      - name: Inspect C++ headers
         run: |
-          echo "OO_PS4_TOOLCHAIN=$HOME/OpenOrbis" >> "$GITHUB_ENV"
-          echo "OO_SYSROOT=$HOME/OpenOrbis" >> "$GITHUB_ENV"
-          echo "$HOME/OpenOrbis/bin/linux" >> "$GITHUB_PATH"
+          echo "Buscando cabeceras C++:"
+          find "$OO_PS4_TOOLCHAIN/include" -maxdepth 5 -type d \( -name v1 -o -name c++ \) -print || true
+          test -d "$OO_PS4_TOOLCHAIN/include"
 
       - name: Compile mapping core for PS4
         run: |
           mkdir -p build
           clang++ \
             --target=x86_64-scei-ps4 \
-            --sysroot="$HOME/OpenOrbis" \
-            -nostdinc++ \
-            -isystem "$HOME/OpenOrbis/include/c++/v1" \
-            -isystem "$HOME/OpenOrbis/include" \
+            --sysroot="$OO_SYSROOT" \
             -fPIC -DPS4 \
             -c src/mapping.cpp \
             -o build/mapping.o
