@@ -1,5 +1,4 @@
-
-name: KBM2DS4 - PS4 Cross Compile
+name: KBM2DS4 - PS4 ELF Build
 
 on:
   workflow_dispatch:
@@ -17,13 +16,12 @@ jobs:
       - name: Download project
         uses: actions/checkout@v4
 
-      - name: Install build tools
+      - name: Install tools
         run: |
           sudo apt-get update
           sudo apt-get install -y clang lld llvm curl
 
-      - name: Download and locate OpenOrbis toolchain
-        shell: bash
+      - name: Download OpenOrbis
         run: |
           mkdir -p "$HOME/OpenOrbis"
           curl -fL --retry 3 \
@@ -31,42 +29,70 @@ jobs:
             -o "$RUNNER_TEMP/openorbis.tar.gz"
           tar -xzf "$RUNNER_TEMP/openorbis.tar.gz" -C "$HOME/OpenOrbis"
 
-          echo "Contenido extraído:"
-          find "$HOME/OpenOrbis" -maxdepth 5 \( -name link.x -o -name clang++ -o -name orbis-clang \) -print
+          LINKER_SCRIPT="$(find "$HOME/OpenOrbis" -name link.x -print -quit)"
+          test -n "$LINKER_SCRIPT"
 
-          LINKER_SCRIPT="$(find "$HOME/OpenOrbis" -type f -name link.x -print -quit)"
-          if [ -z "$LINKER_SCRIPT" ]; then
-            echo "::error::No se encontró link.x dentro del archivo OpenOrbis"
+          SDK_ROOT="$(dirname "$LINKER_SCRIPT")"
+          echo "OO_PS4_TOOLCHAIN=$SDK_ROOT" >> "$GITHUB_ENV"
+
+      - name: Compile PS4 objects
+        run: |
+          mkdir -p build
+
+          clang++ \
+            --target=x86_64-pc-freebsd12-elf \
+            -fPIC -funwind-tables -c \
+            -isysroot "$OO_PS4_TOOLCHAIN" \
+            -isystem "$OO_PS4_TOOLCHAIN/include" \
+            -isystem "$OO_PS4_TOOLCHAIN/include/c++/v1" \
+            src/mapping.cpp \
+            -o build/mapping.o
+
+          clang++ \
+            --target=x86_64-pc-freebsd12-elf \
+            -fPIC -funwind-tables -c \
+            -isysroot "$OO_PS4_TOOLCHAIN" \
+            -isystem "$OO_PS4_TOOLCHAIN/include" \
+            -isystem "$OO_PS4_TOOLCHAIN/include/c++/v1" \
+            src/ps4_main.cpp \
+            -o build/ps4_main.o
+
+      - name: Link PS4 ELF
+        run: |
+          ld.lld \
+            -m elf_x86_64 \
+            -pie \
+            --script "$OO_PS4_TOOLCHAIN/link.x" \
+            --eh-frame-hdr \
+            -L"$OO_PS4_TOOLCHAIN/lib" \
+            build/mapping.o build/ps4_main.o \
+            -o build/KBM2DS4.elf \
+            -lc -lkernel -lc++ \
+            "$OO_PS4_TOOLCHAIN/lib/crt1.o"
+
+      - name: Create PS4 eboot
+        run: |
+          FSELF="$(find "$OO_PS4_TOOLCHAIN/bin" -type f -name create-fself -print -quit)"
+
+          if [ -z "$FSELF" ]; then
+            echo "::error::No se encontró create-fself"
             exit 1
           fi
 
-          SDK_ROOT="$(dirname "$LINKER_SCRIPT")"
-          echo "OpenOrbis SDK detectado en: $SDK_ROOT"
-          echo "OO_PS4_TOOLCHAIN=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "OO_SYSROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          "$FSELF" \
+            -in=build/KBM2DS4.elf \
+            -out=build/KBM2DS4.oelf \
+            --eboot build/eboot.bin \
+            --paid 0x3800000000000011
 
-      - name: Inspect C++ headers
-        run: |
-          echo "Buscando cabeceras C++:"
-          find "$OO_PS4_TOOLCHAIN/include" -maxdepth 5 -type d \( -name v1 -o -name c++ \) -print || true
-          test -d "$OO_PS4_TOOLCHAIN/include"
+          test -s build/eboot.bin
 
-      - name: Compile mapping core for PS4
-        run: |
-          mkdir -p build
-          clang++ \
-            --target=x86_64-scei-ps4 \
-            --sysroot="$OO_SYSROOT" \
-            -nostdinc++ \
-            -isystem "$OO_PS4_TOOLCHAIN/include/c++/v1" \
-            -isystem "$OO_PS4_TOOLCHAIN/include" \
-            -fPIC -DPS4 \
-            -c src/mapping.cpp \
-            -o build/mapping.o
-
-      - name: Upload compiled object
+      - name: Upload PS4 build
         uses: actions/upload-artifact@v4
         with:
-          name: KBM2DS4-PS4-object
-          path: build/mapping.o
+          name: KBM2DS4-PS4-ELF
+          path: |
+            build/KBM2DS4.elf
+            build/KBM2DS4.oelf
+            build/eboot.bin
           if-no-files-found: error
