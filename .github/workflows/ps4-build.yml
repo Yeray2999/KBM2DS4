@@ -25,8 +25,8 @@ jobs:
       - name: Download OpenOrbis
         run: |
           mkdir -p "$HOME/OpenOrbis"
-          curl -fL --retry 3 \
-            https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz \
+          curl -fL --retry 3 \\
+            https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz \\
             -o "$RUNNER_TEMP/openorbis.tar.gz"
           tar -xzf "$RUNNER_TEMP/openorbis.tar.gz" -C "$HOME/OpenOrbis"
           LINKER_SCRIPT="$(find "$HOME/OpenOrbis" -name link.x -print -quit)"
@@ -37,29 +37,29 @@ jobs:
       - name: Compile PS4 objects
         run: |
           mkdir -p build
-          clang++ --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -c \
-            -isysroot "$OO_PS4_TOOLCHAIN" \
-            -isystem "$OO_PS4_TOOLCHAIN/include" \
-            -isystem "$OO_PS4_TOOLCHAIN/include/c++/v1" \
+          clang++ --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -c \\
+            -isysroot "$OO_PS4_TOOLCHAIN" \\
+            -isystem "$OO_PS4_TOOLCHAIN/include" \\
+            -isystem "$OO_PS4_TOOLCHAIN/include/c++/v1" \\
             src/mapping.cpp -o build/mapping.o
-          clang++ --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -c \
-            -isysroot "$OO_PS4_TOOLCHAIN" \
-            -isystem "$OO_PS4_TOOLCHAIN/include" \
-            -isystem "$OO_PS4_TOOLCHAIN/include/c++/v1" \
+          clang++ --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -c \\
+            -isysroot "$OO_PS4_TOOLCHAIN" \\
+            -isystem "$OO_PS4_TOOLCHAIN/include" \\
+            -isystem "$OO_PS4_TOOLCHAIN/include/c++/v1" \\
             src/ps4_main.cpp -o build/ps4_main.o
 
       - name: Link PS4 ELF
         run: |
-          ld.lld -m elf_x86_64 -pie --script "$OO_PS4_TOOLCHAIN/link.x" \
-            --eh-frame-hdr -L"$OO_PS4_TOOLCHAIN/lib" \
-            build/mapping.o build/ps4_main.o -o build/KBM2DS4.elf \
+          ld.lld -m elf_x86_64 -pie --script "$OO_PS4_TOOLCHAIN/link.x" \\
+            --eh-frame-hdr -L"$OO_PS4_TOOLCHAIN/lib" \\
+            build/mapping.o build/ps4_main.o -o build/KBM2DS4.elf \\
             -lc -lkernel -lc++ "$OO_PS4_TOOLCHAIN/lib/crt1.o"
 
       - name: Create PS4 eboot
         run: |
           FSELF="$(find "$OO_PS4_TOOLCHAIN/bin" -type f -name create-fself -print -quit)"
           test -n "$FSELF"
-          "$FSELF" -in=build/KBM2DS4.elf -out=build/KBM2DS4.oelf \
+          "$FSELF" -in=build/KBM2DS4.elf -out=build/KBM2DS4.oelf \\
             --eboot build/eboot.bin --paid 0x3800000000000011
           test -s build/eboot.bin
 
@@ -73,7 +73,7 @@ jobs:
           "$SFO" sfo_setentry sce_sys/param.sfo APP_VER --type Utf8 --maxsize 8 --value '0.1'
           "$SFO" sfo_setentry sce_sys/param.sfo ATTRIBUTE --type Integer --maxsize 4 --value 0
           "$SFO" sfo_setentry sce_sys/param.sfo CATEGORY --type Utf8 --maxsize 4 --value 'gd'
-          "$SFO" sfo_setentry sce_sys/param.sfo CONTENT_ID --type Utf8 --maxsize 48 --value 'IV0000-KBM200001_00-KBM2DS400000001'
+          "$SFO" sfo_setentry sce_sys/param.sfo CONTENT_ID --type Utf8 --maxsize 48 --value 'IV0000-KBM200001_00-KBM2DS4000000001'
           "$SFO" sfo_setentry sce_sys/param.sfo DOWNLOAD_DATA_SIZE --type Integer --maxsize 4 --value 0
           "$SFO" sfo_setentry sce_sys/param.sfo SYSTEM_VER --type Integer --maxsize 4 --value 0
           "$SFO" sfo_setentry sce_sys/param.sfo TITLE --type Utf8 --maxsize 128 --value 'KBM2DS4'
@@ -86,18 +86,13 @@ jobs:
         run: |
           set -euxo pipefail
           TOOLBIN="$OO_PS4_TOOLCHAIN/bin/linux"
-
-          # PS4 packages expect eboot.bin at the project root.
           cp build/eboot.bin ./eboot.bin
           test -s eboot.bin
           test -s sce_sys/param.sfo
           test -s sce_sys/icon0.png
-
-          # Generate GP4 using paths relative to the project root.
-          "$TOOLBIN/create-gp4" -out KBM2DS4.gp4 \
-            --content-id=IV0000-KBM200001_00-KBM2DS400000001 \
+          "$TOOLBIN/create-gp4" -out KBM2DS4.gp4 \\
+            --content-id=IV0000-KBM200001_00-KBM2DS4000000001 \\
             --files "eboot.bin sce_sys/param.sfo sce_sys/icon0.png"
-
           test -s KBM2DS4.gp4
           "$TOOLBIN/PkgTool.Core" pkg_build KBM2DS4.gp4 build
           PKG="$(find build -maxdepth 1 -type f -name '*.pkg' -size +0c -print -quit)"
