@@ -1,15 +1,15 @@
-#include <iostream>
-#include "mapping.hpp"
+#include <stdio.h>
+#include <orbis/libkernel.h>
 
-int main() {
-    std::cout << "KBM2DS4 iniciado\n";
-    std::cout << "Proyecto homebrew para PS4\n";
+int main(void) {
+    setvbuf(stdout, NULL, _IONBF, 0);
 
-    // Próximas funciones:
-    // 1. Detectar teclado USB.
-    // 2. Detectar ratón USB.
-    // 3. Procesar las entradas.
-    // 4. Integrar los controles compatibles.
+    printf("KBM2DS4 iniciado\n");
+    printf("Prueba inicial de OpenOrbis\n");
+
+    for (;;) {
+        sceKernelUsleep(1000000);
+    }
 
     return 0;
 }
