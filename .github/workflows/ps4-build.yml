@@ -1,51 +1,7 @@
-name: KBM2DS4 - PS4 Cross Compile
-
-on:
-  workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - "src/**"
-      - ".github/workflows/ps4-build.yml"
-
-jobs:
-  ps4-build:
-    runs-on: ubuntu-22.04
-
-    steps:
-      - name: Download project
-        uses: actions/checkout@v4
-
-      - name: Install compiler
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y clang lld llvm curl
-
       - name: Download OpenOrbis
         run: |
           mkdir -p "$HOME/OpenOrbis"
-          curl -L \
-            https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/v0.5.4.tar.gz \
+          curl -fL \
+            https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz \
             -o openorbis.tar.gz
           tar -xzf openorbis.tar.gz -C "$HOME/OpenOrbis"
-
-      - name: Configure toolchain
-        run: |
-          echo "OO_PS4_TOOLCHAIN=$HOME/OpenOrbis" >> "$GITHUB_ENV"
-          echo "$HOME/OpenOrbis/bin/linux" >> "$GITHUB_PATH"
-
-      - name: Compile mapping for PS4
-        run: |
-          mkdir -p build
-          clang++ \
-            -target x86_64-scei-ps4 \
-            -fPIC -DPS4 \
-            -I"$HOME/OpenOrbis/include" \
-            -c src/mapping.cpp \
-            -o build/mapping.o
-
-      - name: Upload compiled object
-        uses: actions/upload-artifact@v4
-        with:
-          name: KBM2DS4-PS4-object
-          path: build/mapping.o
