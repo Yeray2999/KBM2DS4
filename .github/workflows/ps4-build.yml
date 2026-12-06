@@ -1,3 +1,4 @@
+
 name: KBM2DS4 - PS4 Cross Compile
 
 on:
@@ -56,6 +57,9 @@ jobs:
           clang++ \
             --target=x86_64-scei-ps4 \
             --sysroot="$OO_SYSROOT" \
+            -nostdinc++ \
+            -isystem "$OO_PS4_TOOLCHAIN/include/c++/v1" \
+            -isystem "$OO_PS4_TOOLCHAIN/include" \
             -fPIC -DPS4 \
             -c src/mapping.cpp \
             -o build/mapping.o
