@@ -84,12 +84,25 @@ jobs:
 
       - name: Create PKG
         run: |
+          set -euxo pipefail
           TOOLBIN="$OO_PS4_TOOLCHAIN/bin/linux"
-          "$TOOLBIN/create-gp4" -out build/KBM2DS4.gp4 \
+
+          # PS4 packages expect eboot.bin at the project root.
+          cp build/eboot.bin ./eboot.bin
+          test -s eboot.bin
+          test -s sce_sys/param.sfo
+          test -s sce_sys/icon0.png
+
+          # Generate GP4 using paths relative to the project root.
+          "$TOOLBIN/create-gp4" -out KBM2DS4.gp4 \
             --content-id=IV0000-KBM200001_00-KBM2DS400000001 \
-            --files "build/eboot.bin sce_sys/param.sfo sce_sys/icon0.png"
-          "$TOOLBIN/PkgTool.Core" pkg_build build/KBM2DS4.gp4 build
-          find build -maxdepth 2 -type f -name '*.pkg' -size +0c -print -quit | grep -q .
+            --files "eboot.bin sce_sys/param.sfo sce_sys/icon0.png"
+
+          test -s KBM2DS4.gp4
+          "$TOOLBIN/PkgTool.Core" pkg_build KBM2DS4.gp4 build
+          PKG="$(find build -maxdepth 1 -type f -name '*.pkg' -size +0c -print -quit)"
+          test -n "$PKG"
+          echo "PKG generado: $PKG"
 
       - name: Upload PS4 build
         uses: actions/upload-artifact@v4
@@ -100,6 +113,6 @@ jobs:
             build/KBM2DS4.oelf
             build/eboot.bin
             sce_sys/param.sfo
-            build/*.gp4
+            KBM2DS4.gp4
             build/*.pkg
           if-no-files-found: error
