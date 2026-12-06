@@ -1,5 +1,4 @@
 #pragma once
-
 #include <cstdint>
 
 namespace kbm2ds4 {
@@ -15,15 +14,23 @@ struct ControllerState {
     uint32_t buttons = 0;
 };
 
-enum Button : uint32_t {
-    CROSS    = 1u << 0,
-    CIRCLE   = 1u << 1,
-    SQUARE   = 1u << 2,
-    TRIANGLE = 1u << 3,
-    L1       = 1u << 4,
-    R1       = 1u << 5
+struct KeyboardInput {
+    bool w = false;
+    bool a = false;
+    bool s = false;
+    bool d = false;
 };
 
-ControllerState mapKeyboard(bool w, bool a, bool s, bool d);
+enum Button : uint32_t {
+    CROSS = 1u << 0,
+    CIRCLE = 1u << 1,
+    SQUARE = 1u << 2,
+    TRIANGLE = 1u << 3,
+    L1 = 1u << 4,
+    R1 = 1u << 5
+};
+
+ControllerState mapKeyboard(const KeyboardInput& input);
+ControllerState mapMouseDelta(int dx, int dy, int sensitivity = 2);
 
 }
